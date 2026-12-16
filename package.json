@@ -1,5 +1,5 @@
 {
-  "name": "codeflowmate",
+  "name": "codexpr",
   "displayName": "DevOps Flowmate",
   "description": "Your guided Azure DevOps workflow: from PBI to tasks, branch, AI-generated code and pull request, right inside VS Code.",
   "version": "0.0.1",

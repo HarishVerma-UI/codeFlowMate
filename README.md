@@ -190,7 +190,7 @@ Press **F5** in VS Code to launch an Extension Development Host.
 
 ```powershell
 npx @vscode/vsce package
-code --install-extension codeflowmate-0.0.1.vsix --force
+code --install-extension codexpr-0.0.1.vsix --force
 ```
 
 Then run **Developer: Reload Window**. To share without the Marketplace, send the `.vsix`; others install it with **Extensions → ⋯ → Install from VSIX…**.
