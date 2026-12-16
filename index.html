@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevOps Flowmate — Azure DevOps PBI to PR in VS Code</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#0b0f17',
+            card: '#161b22',
+            borderDark: '#30363d',
+            vscode: {
+              bg: '#1e1e1e',
+              sidebar: '#252526',
+              activity: '#2c2c2c',
+              border: '#3c3c3c',
+              status: '#007acc',
+              panel: '#181818',
+            },
+            ado: {
+              blue: '#0078d4',
+              sky: '#38bdf8',
+              emerald: '#10b981',
+              mint: '#4ec9b0',
+            },
+          },
+          animation: {
+            'slide-up': 'slideUp 0.28s ease-out forwards',
+            'progress-bar': 'progressBar 4.5s linear forwards',
+          },
+          keyframes: {
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(8px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            progressBar: {
+              '0%': { width: '0%' },
+              '100%': { width: '100%' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f17;
+      color: #e6edf3;
+    }
+    .bg-tech-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    .neon-glow {
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.2), 0 0 42px rgba(16, 185, 129, 0.14);
+    }
+    .vscode-shadow {
+      box-shadow: 0 28px 70px -15px rgba(0, 0, 0, 0.85), 0 0 40px -12px rgba(0, 120, 212, 0.22);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #1e1e1e;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #3c3c3c;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-ado-blue selection:text-white overflow-x-hidden">
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-2.5 rounded-xl border border-ado-emerald/40 bg-[#161b22]/95 px-4 py-3 text-xs sm:text-sm font-medium text-white shadow-2xl backdrop-blur-md">
+    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ado-emerald/20 text-ado-mint">
+      <i data-lucide="check" class="h-3.5 w-3.5"></i>
+    </span>
+    <span id="toast-msg">Copied!</span>
+  </div>
+
+  <!-- 1. Minimal, Uncluttered Top Bar (Brand + Direct Marketplace Link & Install ID) -->
+  <header class="sticky top-0 z-40 border-b border-borderDark/80 bg-canvas/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <!-- Brand -->
+      <a href="#" class="flex items-center gap-3 group">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-ado-sky/35 bg-[#121923] neon-glow transition-transform group-hover:scale-105">
+          <svg class="h-6 w-6" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="navGrad" x1="8" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="55%" stop-color="#10b981"/>
+                <stop offset="100%" stop-color="#4ec9b0"/>
+              </linearGradient>
+            </defs>
+            <path d="M22 20L10 32L22 44" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M44 20L56 32L44 44" stroke="#10b981" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M23 33L30 41L41 18" stroke="url(#navGrad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <span class="text-base font-extrabold tracking-tight text-white">DevOps Flowmate</span>
+          <span class="hidden sm:inline-block ml-2 rounded-md border border-ado-emerald/30 bg-ado-emerald/10 px-2 py-0.5 font-mono text-[11px] text-ado-mint">ADO Flowmate</span>
+        </div>
+      </a>
+
+      <!-- Direct Action Links Only -->
+      <div class="flex items-center gap-2.5">
+        <button
+          onclick="copyText('harishkumarverma.ado-flowmate', 'Copied Extension ID: harishkumarverma.ado-flowmate')"
+          class="hidden sm:inline-flex items-center gap-2 rounded-xl border border-borderDark bg-card px-3.5 py-2 font-mono text-xs text-gray-300 hover:border-ado-sky/50 hover:text-white transition-colors"
+          title="Copy Extension ID"
+        >
+          <i data-lucide="copy" class="h-3.5 w-3.5 text-ado-sky"></i>
+          <span>harishkumarverma.ado-flowmate</span>
+        </button>
+
+        <a
+          href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-ado-blue to-emerald-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-ado-blue/25 hover:brightness-110 transition-all"
+        >
+          <span>VS Marketplace</span>
+          <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Crisp Hero with Direct Marketplace Link & Install Command -->
+  <section class="relative bg-tech-grid border-b border-borderDark/80 pt-12 pb-14 sm:pt-16 sm:pb-16 overflow-hidden">
+    <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-[320px] w-[680px] rounded-full bg-gradient-to-r from-ado-blue/20 via-ado-emerald/15 to-ado-sky/20 blur-[110px]"></div>
+
+    <div class="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
+      <div class="inline-flex items-center gap-2 rounded-full border border-borderDark bg-card/90 px-3.5 py-1 text-xs font-medium text-gray-300 mb-5">
+        <span class="text-ado-sky font-semibold">VS Code 1.90+</span>
+        <span class="text-gray-600">&bull;</span>
+        <span class="text-blue-300 font-semibold">Azure DevOps</span>
+        <span class="text-gray-600">&bull;</span>
+        <span class="text-ado-mint font-semibold">GitHub Copilot Powered</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+        Go from an <span class="text-ado-sky">Azure DevOps PBI</span> to a <span class="bg-gradient-to-r from-ado-mint to-ado-emerald bg-clip-text text-transparent">Pull Request</span> without leaving VS Code.
+      </h1>
+
+      <p class="mx-auto mt-4 max-w-2xl text-sm sm:text-base text-gray-400">
+        Open a PBI, let Copilot plan and write the code, then commit and raise a linked PR—all guided step-by-step from one sidebar.
+      </p>
+
+      <!-- Prominent Marketplace Link + Copyable Command -->
+      <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a
+          href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-ado-blue px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-ado-blue/30 hover:bg-sky-500 transition-all"
+        >
+          <i data-lucide="download" class="h-4 w-4"></i>
+          <span>Install from VS Code Marketplace</span>
+          <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
+        </a>
+
+        <button
+          onclick="copyText('ext install harishkumarverma.ado-flowmate', 'Copied: ext install harishkumarverma.ado-flowmate')"
+          class="w-full sm:w-auto group flex items-center justify-between gap-3 rounded-xl border border-borderDark bg-card px-4 py-3.5 font-mono text-xs sm:text-sm text-gray-200 hover:border-ado-sky/60 transition-all"
+        >
+          <span class="truncate"><span class="text-ado-mint mr-1.5">&gt;</span>ext install harishkumarverma.ado-flowmate</span>
+          <span class="rounded-md bg-white/5 px-2 py-0.5 font-sans text-[11px] text-gray-400 group-hover:text-ado-sky">Copy</span>
+        </button>
+      </div>
+
+      <!-- Direct Clickable URL Display -->
+      <div class="mt-4">
+        <a
+          href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 font-mono text-xs text-ado-sky/90 hover:text-ado-sky underline underline-offset-4 break-all"
+        >
+          <span>https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Interactive VS Code PBI Workflow Simulator -->
+  <section id="simulator" class="py-12 sm:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <!-- Simulator Header & Playback Controls -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">Interactive VS Code Workflow</h2>
+          <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Watch the 9-step sidebar and live PBI KPIs animate automatically, or click any step.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            onclick="prevStep()"
+            class="inline-flex items-center gap-1 rounded-xl border border-borderDark bg-card px-3 py-2 text-xs font-medium text-gray-200 hover:border-gray-500 transition-colors"
+          >
+            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+            <span>Prev</span>
+          </button>
+
+          <button
+            id="autoplay-btn"
+            onclick="toggleAutoPlay()"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-ado-sky/40 bg-ado-blue/15 px-3.5 py-2 text-xs font-semibold text-ado-sky hover:bg-ado-blue/25 transition-colors"
+          >
+            <i id="autoplay-icon" data-lucide="pause" class="h-3.5 w-3.5"></i>
+            <span id="autoplay-text">Pause Flow</span>
+          </button>
+
+          <button
+            onclick="nextStep()"
+            class="inline-flex items-center gap-1 rounded-xl border border-borderDark bg-card px-3 py-2 text-xs font-medium text-gray-200 hover:border-gray-500 transition-colors"
+          >
+            <span>Next</span>
+            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- VS Code Window Frame -->
+      <div class="rounded-2xl border border-borderDark bg-vscode-bg vscode-shadow overflow-hidden">
+        <!-- Titlebar -->
+        <div class="flex items-center justify-between border-b border-vscode-border bg-[#2d2d2d] px-4 py-2">
+          <div class="flex items-center gap-2">
+            <span class="h-3 w-3 rounded-full bg-[#ff5f56]"></span>
+            <span class="h-3 w-3 rounded-full bg-[#ffbd2e]"></span>
+            <span class="h-3 w-3 rounded-full bg-[#27c93f]"></span>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-[11px] text-gray-300">
+            <span class="text-ado-mint font-bold">&lt;/✔&gt;</span>
+            <span>ADO Flowmate: PBI Workflow</span>
+          </div>
+          <span id="sim-step-indicator" class="rounded bg-ado-blue/25 px-2 py-0.5 font-mono text-[11px] font-semibold text-ado-sky">
+            Step 1 of 9
+          </span>
+        </div>
+
+        <!-- Main Grid: Sidebar + Editor -->
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <!-- Left: Activity Bar + 9-Step PBI Workflow Sidebar -->
+          <div class="lg:col-span-5 flex border-b lg:border-b-0 lg:border-r border-vscode-border bg-vscode-sidebar">
+            <!-- Activity Bar -->
+            <div class="w-10 shrink-0 border-r border-vscode-border bg-vscode-activity flex flex-col items-center py-3 gap-4 text-gray-400">
+              <i data-lucide="files" class="h-4 w-4 opacity-60"></i>
+              <i data-lucide="git-branch" class="h-4 w-4 opacity-70"></i>
+              <div class="flex h-8 w-8 items-center justify-center rounded-lg border-l-2 border-ado-mint bg-ado-emerald/15 text-ado-mint">
+                <span class="font-mono text-[10px] font-extrabold">&lt;/✔&gt;</span>
+              </div>
+              <i data-lucide="sparkles" class="h-4 w-4 text-ado-sky opacity-80"></i>
+            </div>
+
+            <!-- Sidebar Steps + KPIs -->
+            <div class="flex-1 p-3 flex flex-col justify-between max-h-[620px] overflow-y-auto custom-scroll">
+              <div>
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+                  <span class="text-[10px] font-bold tracking-wider uppercase text-gray-300">PBI Workflow</span>
+                  <span id="sidebar-pbi-tag" class="font-mono text-[10px] text-ado-mint">Setup</span>
+                </div>
+
+                <!-- Group 1 -->
+                <div class="mb-2.5 space-y-1">
+                  <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-500">Set Up Azure DevOps &amp; Instructions</div>
+                  <button onclick="selectSimStep(0)" id="nav-step-0" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-0" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ado-blue text-[10px] font-bold text-white">1</span>
+                      <span class="truncate text-gray-200">Add Azure DevOps Token</span>
+                    </div>
+                    <span id="status-step-0" class="text-[10px] font-mono text-ado-sky"></span>
+                  </button>
+
+                  <button onclick="selectSimStep(1)" id="nav-step-1" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-1" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">2</span>
+                      <span class="truncate text-gray-200">Choose Organization</span>
+                    </div>
+                    <span id="status-step-1" class="text-[10px] font-mono text-gray-500"></span>
+                  </button>
+
+                  <button onclick="selectSimStep(2)" id="nav-step-2" class="w-full flex items-center justify-between rounded-lg border border-dashed border-white/15 bg-[#1e1e1e]/70 px-2.5 py-1 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/5 text-[10px] text-ado-sky">⚙</span>
+                      <span class="truncate text-gray-300">Add Coding Instructions <span class="text-[10px] text-gray-500">(optional)</span></span>
+                    </div>
+                    <span id="status-step-2" class="text-[10px] font-mono text-ado-sky">.md/.txt</span>
+                  </button>
+                </div>
+
+                <!-- Group 2 -->
+                <div class="mb-2.5 space-y-1">
+                  <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-500">Get PBI Details</div>
+                  <button onclick="selectSimStep(3)" id="nav-step-3" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-3" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">3</span>
+                      <span class="truncate text-gray-200">Get PBI Details</span>
+                    </div>
+                    <span id="status-step-3" class="text-[10px] font-mono text-gray-500">Ctrl+Alt+P</span>
+                  </button>
+                </div>
+
+                <!-- Group 3 -->
+                <div class="mb-2.5 space-y-1">
+                  <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-500">Create Tasks &amp; Branch (Optional)</div>
+                  <button onclick="selectSimStep(4)" id="nav-step-4" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-4" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">4</span>
+                      <span class="truncate text-gray-200">Create ADO Tasks</span>
+                    </div>
+                    <span id="status-step-4" class="text-[10px] font-mono text-gray-500"></span>
+                  </button>
+
+                  <div class="flex items-center gap-1">
+                    <button onclick="selectSimStep(5)" id="nav-step-5" class="flex-1 flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs min-w-0">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span id="badge-step-5" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">5</span>
+                        <span class="truncate text-gray-200">Create / Sync Branch</span>
+                      </div>
+                      <span id="status-step-5" class="text-[10px] font-mono text-gray-500"></span>
+                    </button>
+                    <button
+                      onclick="selectSimStep(5); showToast('Pulled latest commits from develop (⟳)!');"
+                      title="Pull new commits (⟳)"
+                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#1e1e1e] text-gray-300 hover:border-ado-mint hover:text-ado-mint"
+                    >
+                      <i data-lucide="refresh-cw" class="h-3 w-3"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Group 4 -->
+                <div class="mb-2.5 space-y-1">
+                  <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-500">Generate Code With AI</div>
+                  <button onclick="selectSimStep(6)" id="nav-step-6" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-6" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">6</span>
+                      <span class="truncate text-gray-200">Create Implementation Plan</span>
+                    </div>
+                    <span id="status-step-6" class="text-[10px] font-mono text-gray-500"></span>
+                  </button>
+
+                  <button onclick="selectSimStep(7)" id="nav-step-7" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-7" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">7</span>
+                      <span class="truncate text-gray-200">Generate Code with Copilot</span>
+                    </div>
+                    <span id="status-step-7" class="text-[10px] font-mono text-gray-500">Agent</span>
+                  </button>
+                </div>
+
+                <!-- Group 5 -->
+                <div class="mb-2 space-y-1">
+                  <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-500">Deliver</div>
+                  <button onclick="selectSimStep(8)" id="nav-step-8" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-8" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">8</span>
+                      <span class="truncate text-gray-200">Commit &amp; Create Pull Request</span>
+                    </div>
+                    <span id="status-step-8" class="text-[10px] font-mono text-gray-500"></span>
+                  </button>
+
+                  <button onclick="selectSimStep(9)" id="nav-step-9" class="w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span id="badge-step-9" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300">9</span>
+                      <span class="truncate text-gray-200">Start Over (Reset PBI)</span>
+                    </div>
+                    <span id="status-step-9" class="text-[10px] font-mono text-gray-500"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live PBI KPIs -->
+              <div class="pt-2 border-t border-white/10">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[9.5px] font-bold uppercase tracking-wider text-gray-400">PBI KPIs</span>
+                  <span id="kpi-pbi-label" class="font-mono text-[10px] text-gray-400">No PBI selected</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 font-mono">
+                  <div class="rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5">
+                    <div id="kpi-files" class="text-xs font-bold text-white">0</div>
+                    <div class="font-sans text-[10px] text-gray-400">Files changed</div>
+                  </div>
+                  <div class="rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5">
+                    <div class="text-xs font-bold">
+                      <span id="kpi-lines-add" class="text-emerald-400">+0</span>
+                      <span id="kpi-lines-del" class="text-rose-400 ml-1">-0</span>
+                    </div>
+                    <div class="font-sans text-[10px] text-gray-400">Lines changed</div>
+                  </div>
+                  <div class="rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5">
+                    <div id="kpi-tokens" class="text-xs font-bold text-ado-sky">-</div>
+                    <div class="font-sans text-[10px] text-gray-400">Copilot tokens</div>
+                  </div>
+                  <div class="rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5">
+                    <div id="kpi-tasks" class="text-xs font-bold text-ado-mint">-</div>
+                    <div class="font-sans text-[10px] text-gray-400">ADO tasks</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Animated Editor Viewport -->
+          <div class="lg:col-span-7 flex flex-col justify-between bg-vscode-bg min-h-[480px]">
+            <!-- Editor Tab -->
+            <div class="flex items-center justify-between border-b border-vscode-border bg-[#252526] px-2">
+              <div id="editor-tabs" class="flex items-center overflow-x-auto font-mono text-xs"></div>
+            </div>
+
+            <!-- Auto-Flow Progress Bar -->
+            <div id="tour-progress-wrap" class="h-0.5 w-full bg-white/5 overflow-hidden">
+              <div id="tour-progress-bar" class="h-full bg-gradient-to-r from-ado-sky to-ado-emerald animate-progress-bar"></div>
+            </div>
+
+            <!-- Step Viewport -->
+            <div id="editor-viewport" class="flex-1 p-5 sm:p-6 flex items-center justify-center overflow-y-auto custom-scroll animate-slide-up"></div>
+
+            <!-- Output Log Bar -->
+            <div class="border-t border-vscode-border bg-vscode-panel px-4 py-2.5 font-mono text-[11px]">
+              <div id="output-log-line" class="text-gray-300 truncate">
+                [Flowmate] Ready. Paste your Azure DevOps PAT to store securely in VS Code SecretStorage.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <div class="flex items-center justify-between bg-vscode-status px-4 py-1 text-[11px] font-mono text-white">
+          <div class="flex items-center gap-4">
+            <span class="inline-flex items-center gap-1.5 font-semibold">
+              <i data-lucide="git-branch" class="h-3.5 w-3.5"></i>
+              <span id="status-branch">develop</span>
+            </span>
+            <span id="status-pbi-pill" class="rounded bg-white/15 px-2 py-0.5">ADO: Setup</span>
+          </div>
+          <span>DevOps Flowmate</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Clean Footer with Direct Marketplace Link -->
+  <footer class="border-t border-borderDark/80 bg-[#090d14] py-8">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-400">
+      <div class="flex items-center gap-2.5">
+        <span class="font-mono font-extrabold text-ado-mint">&lt;/✔&gt;</span>
+        <span class="font-semibold text-white">DevOps Flowmate</span>
+        <span>by Harish Kumar Verma</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a
+          href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 font-medium text-ado-sky hover:underline"
+        >
+          <span>Visual Studio Marketplace</span>
+          <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+        </a>
+        <span class="text-gray-600">&bull;</span>
+        <a
+          href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate&ssr=false#review-details"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-ado-mint transition-colors"
+        >
+          Rate &amp; Review
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive Workflow Logic -->
+  <script>
+    const TOTAL_NODES = 10;
+    let activeNode = 0;
+    let isAutoPlaying = true;
+    let tourInterval = null;
+    const TOUR_STEP_MS = 4500;
+
+    let taskItems = [
+      { title: 'Create OAuth2 refresh token rotation middleware', hours: 3, checked: true },
+      { title: 'Add Redis sliding-window lock for concurrent refresh calls', hours: 4, checked: true },
+      { title: 'Update API client interceptor to retry on 401 once', hours: 2, checked: true },
+      { title: 'Write unit & integration tests for expired token edge cases', hours: 3, checked: true },
+    ];
+
+    function toggleTaskCheck(idx) {
+      taskItems[idx].checked = !taskItems[idx].checked;
+      renderSimulator(activeNode);
+    }
+
+    function renderSimulator(nodeIndex) {
+      activeNode = nodeIndex;
+
+      const displayStepNum = nodeIndex <= 1 ? nodeIndex + 1 : nodeIndex === 2 ? '⚙' : nodeIndex;
+      document.getElementById('sim-step-indicator').textContent =
+        nodeIndex === 2 ? 'Optional Rules' : `Step ${displayStepNum} of 9`;
+
+      // Update Sidebar Items
+      for (let i = 0; i < TOTAL_NODES; i++) {
+        const btn = document.getElementById(`nav-step-${i}`);
+        const badge = document.getElementById(`badge-step-${i}`);
+        const status = document.getElementById(`status-step-${i}`);
+
+        const isCompleted = i < nodeIndex && nodeIndex !== 9;
+        const isCurrent = i === nodeIndex;
+
+        if (isCurrent) {
+          btn.className = 'w-full flex items-center justify-between rounded-lg border border-ado-sky bg-ado-blue/20 px-2.5 py-1.5 text-left text-xs transition-all';
+          if (i !== 2) {
+            badge.className = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ado-sky text-[10px] font-extrabold text-canvas';
+          }
+          if (status && i !== 2) {
+            status.textContent = 'Active';
+            status.className = 'text-[10px] font-mono text-ado-sky font-semibold';
+          }
+        } else if (isCompleted) {
+          btn.className = 'w-full flex items-center justify-between rounded-lg border border-ado-emerald/35 bg-ado-emerald/10 px-2.5 py-1.5 text-left text-xs transition-all';
+          if (i !== 2) {
+            badge.className = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ado-emerald text-[10px] font-bold text-canvas';
+            badge.textContent = '✔';
+          }
+          if (status && i !== 2) {
+            status.textContent = '✔';
+            status.className = 'text-[10px] font-mono text-ado-mint';
+          }
+        } else {
+          btn.className = 'w-full flex items-center justify-between rounded-lg border border-white/10 bg-[#1e1e1e] px-2.5 py-1.5 text-left text-xs opacity-75 hover:opacity-100 transition-all';
+          if (i !== 2) {
+            badge.className = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-gray-300';
+            badge.textContent = i <= 1 ? `${i + 1}` : `${i}`;
+          }
+          if (status && i !== 2) {
+            status.textContent = i === 3 ? 'Ctrl+Alt+P' : i === 7 ? 'Agent' : '';
+            status.className = 'text-[10px] font-mono text-gray-500';
+          }
+        }
+      }
+
+      // Update KPIs & Status Bar
+      const pbiTag = document.getElementById('sidebar-pbi-tag');
+      const kpiLabel = document.getElementById('kpi-pbi-label');
+      const kpiFiles = document.getElementById('kpi-files');
+      const kpiAdd = document.getElementById('kpi-lines-add');
+      const kpiDel = document.getElementById('kpi-lines-del');
+      const kpiTokens = document.getElementById('kpi-tokens');
+      const kpiTasks = document.getElementById('kpi-tasks');
+      const statusBranch = document.getElementById('status-branch');
+      const statusPbi = document.getElementById('status-pbi-pill');
+
+      if (nodeIndex < 3) {
+        pbiTag.textContent = 'Setup';
+        kpiLabel.textContent = 'No PBI selected';
+        kpiFiles.textContent = '0';
+        kpiAdd.textContent = '+0';
+        kpiDel.textContent = '-0';
+        kpiTokens.textContent = '-';
+        kpiTasks.textContent = '-';
+        statusBranch.textContent = 'develop';
+        statusPbi.textContent = nodeIndex === 0 ? 'ADO: Add PAT' : 'Org: contoso';
+      } else if (nodeIndex === 9) {
+        pbiTag.textContent = 'Reset';
+        kpiLabel.textContent = 'Counters cleared';
+        kpiFiles.textContent = '0';
+        kpiAdd.textContent = '+0';
+        kpiDel.textContent = '-0';
+        kpiTokens.textContent = '-';
+        kpiTasks.textContent = '-';
+        statusBranch.textContent = 'pbi/4821-oauth-token-refresh';
+        statusPbi.textContent = 'PBI #4821 Reset';
+      } else {
+        pbiTag.textContent = 'PBI #4821';
+        kpiLabel.textContent = 'PBI #4821';
+        statusBranch.textContent = nodeIndex >= 5 ? 'pbi/4821-oauth-token-refresh' : 'develop';
+        statusPbi.textContent = nodeIndex === 8 ? 'PR #194 Opened ✔' : 'PBI #4821 Active';
+
+        const selectedTasksCount = taskItems.filter((t) => t.checked).length;
+        kpiTasks.textContent = nodeIndex >= 4 ? `${selectedTasksCount}` : '-';
+        kpiTokens.textContent = nodeIndex === 4 ? '1,420' : nodeIndex >= 6 ? '6,850' : '-';
+
+        if (nodeIndex === 6) {
+          kpiFiles.textContent = '4';
+          kpiAdd.textContent = '+218';
+          kpiDel.textContent = '-0';
+        } else if (nodeIndex === 7) {
+          kpiFiles.textContent = '9';
+          kpiAdd.textContent = '+462';
+          kpiDel.textContent = '-34';
+        } else {
+          kpiFiles.textContent = '0';
+          kpiAdd.textContent = '+0';
+          kpiDel.textContent = '-0';
+        }
+      }
+
+      // Render Right Editor Viewport
+      const tabsEl = document.getElementById('editor-tabs');
+      const viewEl = document.getElementById('editor-viewport');
+      const logEl = document.getElementById('output-log-line');
+
+      if (nodeIndex === 0) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-sky bg-vscode-bg px-3.5 py-2 text-white">① Add Azure DevOps Token</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-ado-blue/40 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-ado-sky">Step ① &bull; SecretStorage</span>
+              <span class="rounded bg-ado-emerald/20 px-2 py-0.5 font-mono text-[10px] text-ado-mint">Encrypted</span>
+            </div>
+            <h3 class="text-base font-bold text-white">Paste Azure DevOps PAT</h3>
+            <div class="rounded-xl border border-ado-sky bg-[#1e1e1e] px-3.5 py-2.5 font-mono text-xs text-ado-mint flex items-center justify-between">
+              <span>ado_pat_98f4c2a1••••••••••••••••7b9e</span>
+              <span class="text-[10px]">Valid ✔</span>
+            </div>
+            <p class="text-xs text-gray-400">Stored securely in VS Code SecretStorage—never written to settings or repo files.</p>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(1)" class="rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500">Next: Choose Org &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ①: PAT encrypted in VS Code SecretStorage.';
+      } else if (nodeIndex === 1) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-sky bg-vscode-bg px-3.5 py-2 text-white">② Choose Organization</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-ado-blue/40 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-ado-sky">Step ② &bull; Organization</span>
+              <span class="rounded bg-ado-emerald/20 px-2 py-0.5 font-mono text-[10px] text-ado-mint">Locked ✔</span>
+            </div>
+            <h3 class="text-base font-bold text-white">Connect Azure DevOps Organization</h3>
+            <div class="rounded-xl border border-ado-emerald/50 bg-[#1e1e1e] px-3.5 py-2.5 font-mono text-xs text-white flex items-center justify-between">
+              <span>https://dev.azure.com/contoso</span>
+              <span class="text-ado-mint font-bold">✔ Connected</span>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button onclick="selectSimStep(2)" class="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-gray-200">⚙ Coding Rules</button>
+              <button onclick="selectSimStep(3)" class="rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500">Fetch PBI &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ②: Connected to https://dev.azure.com/contoso.';
+      } else if (nodeIndex === 2) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-sky bg-vscode-bg px-3.5 py-2 text-white">⚙ .github/instructions/</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3.5">
+            <span class="text-xs font-bold uppercase text-ado-sky">Optional &bull; Coding Instructions</span>
+            <h3 class="text-base font-bold text-white">Team Rules for Copilot (.md / .txt)</h3>
+            <div class="space-y-2 text-xs font-mono">
+              <label class="flex items-center justify-between rounded-lg border border-ado-emerald/40 bg-[#1e1e1e] p-2.5">
+                <span class="flex items-center gap-2 text-white"><input type="checkbox" checked class="accent-emerald-500"/> typescript-strict-rules.md</span>
+                <span class="text-[10px] text-ado-mint">Active</span>
+              </label>
+              <label class="flex items-center justify-between rounded-lg border border-ado-emerald/40 bg-[#1e1e1e] p-2.5">
+                <span class="flex items-center gap-2 text-white"><input type="checkbox" checked class="accent-emerald-500"/> unit-testing-vitest.md</span>
+                <span class="text-[10px] text-ado-mint">Active</span>
+              </label>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(3)" class="rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500">Get PBI Details &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Loaded .github/instructions/ rules for Copilot.';
+      } else if (nodeIndex === 3) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-mint bg-vscode-bg px-3.5 py-2 text-white">③ PBI #4821: OAuth2 Token Refresh</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div>
+                <span class="rounded bg-ado-blue/25 px-2 py-0.5 font-mono text-xs font-bold text-ado-sky">PBI #4821</span>
+                <h3 class="mt-1 text-base font-bold text-white">Implement OAuth2 Refresh Token Rotation</h3>
+              </div>
+              <span class="rounded-full bg-ado-emerald/20 px-2.5 py-0.5 text-[11px] font-semibold text-ado-mint">Active</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="rounded-xl bg-[#1e1e1e] p-3 border border-white/10">
+                <div class="font-bold text-ado-sky uppercase text-[10px] mb-1">Description</div>
+                <p class="text-gray-300">Single-use refresh token rotation with Redis lock for concurrent 401 retries.</p>
+              </div>
+              <div class="rounded-xl bg-[#1e1e1e] p-3 border border-white/10">
+                <div class="font-bold text-ado-mint uppercase text-[10px] mb-1">Acceptance Criteria</div>
+                <p class="text-gray-300">Rotate token on grant, prevent race conditions, &gt;90% test coverage.</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1">
+              <span class="text-gray-400">💬 3 Comments &bull; 📎 diagram.png</span>
+              <button onclick="selectSimStep(4)" class="rounded-xl bg-ado-blue px-4 py-2 font-semibold text-white hover:bg-sky-500">④ Create ADO Tasks &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ③: Opened PBI #4821 beside code with criteria, comments & attachments.';
+      } else if (nodeIndex === 4) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-mint bg-vscode-bg px-3.5 py-2 text-white">④ Create ADO Tasks</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm sm:text-base font-bold text-white">Copilot Suggested Child Tasks (PBI #4821)</h3>
+              <span class="font-mono text-xs text-ado-sky">1,420 tokens</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              ${taskItems
+                .map(
+                  (task, idx) => `
+                <label class="flex items-center justify-between gap-3 rounded-xl border ${
+                  task.checked ? 'border-ado-emerald/40 bg-[#1e1e1e]' : 'border-white/10 bg-[#1e1e1e]/50 opacity-60'
+                } p-2.5 cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <input type="checkbox" ${task.checked ? 'checked' : ''} onchange="toggleTaskCheck(${idx})" class="h-3.5 w-3.5 accent-emerald-500" />
+                    <span class="truncate text-gray-200">${task.title}</span>
+                  </div>
+                  <span class="shrink-0 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-ado-sky">${task.hours}h</span>
+                </label>
+              `
+                )
+                .join('')}
+            </div>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(5)" class="rounded-xl bg-ado-emerald px-4 py-2 text-xs font-bold text-canvas hover:brightness-110">✔ Create Selected in ADO &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = `[Flowmate] Step ④: Created ${taskItems.filter((t) => t.checked).length} child tasks under PBI #4821.`;
+      } else if (nodeIndex === 5) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-mint bg-vscode-bg px-3.5 py-2 text-white">⑤ Create / Sync Branch</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-ado-mint">Step ⑤ &bull; Branch Sync</span>
+              <span class="rounded bg-ado-emerald/20 px-2 py-0.5 font-mono text-[10px] text-ado-mint">✔ Verify branch: Ready</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="rounded-xl border border-white/15 bg-[#1e1e1e] px-3 py-2 font-mono text-gray-200 flex items-center justify-between">
+                <span>Base: develop</span>
+                <span class="text-amber-300 text-[10px]">⬇ 3 new commits</span>
+              </div>
+              <div class="rounded-xl border border-ado-sky bg-[#1e1e1e] px-3 py-2 font-mono text-ado-sky">
+                pbi/4821-oauth-token-refresh
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(6)" class="rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500">⑥ Create Plan &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ⑤: Checked out pbi/4821-oauth-token-refresh from latest develop.';
+      } else if (nodeIndex === 6) {
+        tabsEl.innerHTML = `
+          <div class="border-t-2 border-ado-sky bg-vscode-bg px-3 py-2 text-white">implementation-plan.md</div>
+          <div class="px-3 py-2 text-gray-400">test-cases.md</div>
+        `;
+        viewEl.innerHTML = `
+          <div class="w-full rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-white">Track Your Process &bull; 4 Plan Files Ready</h3>
+              <span class="font-mono text-xs text-ado-mint">100%</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+              <div class="rounded-xl border border-ado-emerald/35 bg-[#1e1e1e] p-2.5 flex justify-between">
+                <span class="text-ado-sky truncate">.pbi/4821/implementation-plan.md</span><span class="text-ado-mint">100%</span>
+              </div>
+              <div class="rounded-xl border border-ado-emerald/35 bg-[#1e1e1e] p-2.5 flex justify-between">
+                <span class="text-ado-sky truncate">.pbi/4821/integration-plan.md</span><span class="text-ado-mint">100%</span>
+              </div>
+              <div class="rounded-xl border border-ado-emerald/35 bg-[#1e1e1e] p-2.5 flex justify-between">
+                <span class="text-ado-sky truncate">.pbi/4821/feasibility-plan.md</span><span class="text-ado-mint">100%</span>
+              </div>
+              <div class="rounded-xl border border-ado-emerald/35 bg-[#1e1e1e] p-2.5 flex justify-between">
+                <span class="text-ado-sky truncate">.pbi/4821/test-cases.md</span><span class="text-ado-mint">100%</span>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(7)" class="rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500">⑦ Generate Code with Copilot &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ⑥: Generated 4 markdown plans in .pbi/4821/.';
+      } else if (nodeIndex === 7) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-mint bg-vscode-bg px-3.5 py-2 text-white">⑦ Copilot Chat (Agent Mode)</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full rounded-2xl border border-ado-emerald/40 bg-[#252526] p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="rounded bg-ado-emerald/20 px-2 py-0.5 font-mono text-[11px] font-bold text-ado-mint">COPILOT AGENT MODE</span>
+              <span class="font-mono text-[11px] text-gray-400">Plans &amp; Rules Attached</span>
+            </div>
+            <div class="rounded-xl bg-[#181818] p-3.5 font-mono text-xs space-y-1.5 border border-white/10">
+              <div class="text-ado-mint">✔ Edited src/auth/tokenRotation.ts (+184 -18)</div>
+              <div class="text-ado-mint">✔ Edited src/middleware/redisLock.ts (+96 -4)</div>
+              <div class="text-ado-mint">✔ Created tests/tokenRotation.spec.ts (+182 -0)</div>
+              <div class="text-gray-300 pt-1">$ npm test &rarr; <span class="text-emerald-400 font-bold">24 passed, 0 failed</span></div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="selectSimStep(8)" class="rounded-xl bg-ado-emerald px-4 py-2 text-xs font-bold text-canvas hover:brightness-110">⑧ Commit &amp; Create PR &rarr;</button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Copilot Agent] Implemented PBI #4821 and passed 24/24 unit tests.';
+      } else if (nodeIndex === 8) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-ado-mint bg-vscode-bg px-3.5 py-2 text-white">⑧ Commit &amp; Create Pull Request</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-ado-blue/50 bg-[#252526] p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-ado-mint">Step ⑧ &bull; Delivered</span>
+              <span class="rounded-full bg-ado-emerald/20 px-2.5 py-0.5 font-mono text-xs font-bold text-ado-mint">PR #194 Live</span>
+            </div>
+            <div class="rounded-xl bg-[#1e1e1e] p-3 border border-white/10 text-xs space-y-1">
+              <div class="font-mono text-white">Commit: PBI #4821: Implement OAuth2 Token Refresh</div>
+              <div class="font-mono text-ado-sky">Branch: pbi/4821-oauth-token-refresh &rarr; develop</div>
+              <div class="font-mono text-ado-mint">Linked: PBI #4821</div>
+            </div>
+            <div class="flex items-center justify-between">
+              <button onclick="selectSimStep(9)" class="text-xs text-gray-400 hover:text-white underline">⑨ Start Over (Reset PBI)</button>
+              <a
+                href="https://marketplace.visualstudio.com/items?itemName=harishkumarverma.ado-flowmate"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-ado-blue px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              >
+                <span>Open PR #194</span>
+                <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+              </a>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ⑧: Committed, pushed & opened PR #194 linked to PBI #4821.';
+      } else if (nodeIndex === 9) {
+        tabsEl.innerHTML = `<div class="border-t-2 border-gray-400 bg-vscode-bg px-3.5 py-2 text-white">⑨ Start Over (Reset PBI)</div>`;
+        viewEl.innerHTML = `
+          <div class="w-full max-w-md rounded-2xl border border-white/15 bg-[#252526] p-5 space-y-3.5">
+            <span class="text-xs font-bold uppercase text-gray-400">Step ⑨ &bull; Clean Reset</span>
+            <h3 class="text-base font-bold text-white">Ready for Next PBI</h3>
+            <p class="text-xs text-gray-300">Clears green ✔ ticks and KPI counters without touching your code, branches, or ADO work items.</p>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <button onclick="selectSimStep(3)" class="rounded-xl border border-white/15 bg-[#1e1e1e] p-2.5 text-left hover:border-ado-sky">
+                <div class="font-bold text-white">Reset Progress</div>
+                <div class="text-[10px] text-gray-400 mt-0.5">Keep .pbi/4821/ files</div>
+              </button>
+              <button onclick="selectSimStep(3); showToast('Moved .pbi/4821 to Recycle Bin!');" class="rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5 text-left hover:border-rose-400">
+                <div class="font-bold text-rose-200">Reset &amp; Delete Plans</div>
+                <div class="text-[10px] text-rose-300/80 mt-0.5">Recycle .pbi/4821</div>
+              </button>
+            </div>
+          </div>
+        `;
+        logEl.textContent = '[Flowmate] Step ⑨: PBI #4821 reset. Ready for next PBI.';
+      }
+    }
+
+    function restartProgressBar() {
+      const wrap = document.getElementById('tour-progress-wrap');
+      const bar = document.getElementById('tour-progress-bar');
+      if (!isAutoPlaying) {
+        wrap.classList.add('opacity-0');
+        return;
+      }
+      wrap.classList.remove('opacity-0');
+      bar.classList.remove('animate-progress-bar');
+      void bar.offsetWidth;
+      bar.classList.add('animate-progress-bar');
+    }
+
+    function selectSimStep(idx) {
+      renderSimulator(idx);
+      if (isAutoPlaying) {
+        restartProgressBar();
+        clearInterval(tourInterval);
+        tourInterval = setInterval(() => {
+          nextStep();
+        }, TOUR_STEP_MS);
+      }
+    }
+
+    function nextStep() {
+      selectSimStep((activeNode + 1) % TOTAL_NODES);
+    }
+
+    function prevStep() {
+      selectSimStep((activeNode - 1 + TOTAL_NODES) % TOTAL_NODES);
+    }
+
+    function toggleAutoPlay() {
+      isAutoPlaying = !isAutoPlaying;
+      const textEl = document.getElementById('autoplay-text');
+      const iconEl = document.getElementById('autoplay-icon');
+
+      if (isAutoPlaying) {
+        textEl.textContent = 'Pause Flow';
+        iconEl.setAttribute('data-lucide', 'pause');
+        lucide.createIcons();
+        selectSimStep(activeNode);
+      } else {
+        textEl.textContent = 'Resume Flow';
+        iconEl.setAttribute('data-lucide', 'play');
+        lucide.createIcons();
+        clearInterval(tourInterval);
+        document.getElementById('tour-progress-wrap').classList.add('opacity-0');
+      }
+    }
+
+    let toastTimer = null;
+    function copyText(text, message) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'absolute';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(message || 'Copied!');
+      } catch (e) {
+        showToast(text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    window.onload = function () {
+      lucide.createIcons();
+      selectSimStep(0);
+    };
+  </script>
+</body>
+</html>
