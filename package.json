@@ -1,0 +1,180 @@
+{
+  "name": "codeflowmate",
+  "displayName": "DevOps Flowmate",
+  "description": "Your guided Azure DevOps workflow: from PBI to tasks, branch, AI-generated code and pull request, right inside VS Code.",
+  "version": "0.0.1",
+  "publisher": "harishkumarverma",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HarishVerma-UI/codeFlowMate"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "azure devops",
+    "ado",
+    "pbi",
+    "work item",
+    "backlog",
+    "branch",
+    "pull request",
+    "copilot"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "adoPbi",
+          "title": "DevOps Flowmate",
+          "icon": "media/pbi.svg"
+        }
+      ]
+    },
+    "views": {
+      "adoPbi": [
+        {
+          "type": "webview",
+          "id": "adoPbi.home",
+          "name": "PBI Workflow"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "adoPbi.getPbi",
+          "when": "view == adoPbi.home",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoPbi.createTasks",
+          "when": "view == adoPbi.home",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoPbi.syncBranch",
+          "when": "view == adoPbi.home",
+          "group": "navigation@3"
+        },
+        {
+          "command": "adoPbi.trackPbi",
+          "when": "view == adoPbi.home",
+          "group": "navigation@4"
+        },
+        {
+          "command": "adoPbi.codeWithCopilot",
+          "when": "view == adoPbi.home",
+          "group": "navigation@5"
+        },
+        {
+          "command": "adoPbi.branchPr",
+          "when": "view == adoPbi.home",
+          "group": "navigation@6"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "adoPbi.getPbi",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p"
+      }
+    ],
+    "commands": [
+      {
+        "command": "adoPbi.setToken",
+        "title": "ADO: 1. Set Personal Access Token"
+      },
+      {
+        "command": "adoPbi.setOrganization",
+        "title": "ADO: 2. Set Organization"
+      },
+      {
+        "command": "adoPbi.getPbi",
+        "title": "ADO: 3. Get PBI Details",
+        "icon": "$(search)"
+      },
+      {
+        "command": "adoPbi.createTasks",
+        "title": "ADO: 4. Create Tasks from PBI (optional)",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "adoPbi.trackPbi",
+        "title": "ADO: 6. Create Implementation Plan (Track Progress)",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "adoPbi.syncBranch",
+        "title": "ADO: 5. Create / Sync Branch (from develop or master)",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "adoPbi.verifyBranch",
+        "title": "ADO: 5b. Verify Branch",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "adoPbi.pullBase",
+        "title": "ADO: 5c. Pull Latest from Base Branch",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "adoPbi.codeWithCopilot",
+        "title": "ADO: 7. Code with Copilot (from Implementation Plan)",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "adoPbi.branchPr",
+        "title": "ADO: 8. Commit & Create PR (all changes)",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "adoPbi.resetPbi",
+        "title": "ADO: 9. Reset PBI",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "adoPbi.chooseInstructionsFolder",
+        "title": "ADO: Choose Coding Instructions Folder",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "adoPbi.selectInstructions",
+        "title": "ADO: Select Coding Instruction Files",
+        "icon": "$(law)"
+      },
+      {
+        "command": "adoPbi.clearToken",
+        "title": "ADO: Clear Token"
+      }
+    ],
+    "configuration": {
+      "title": "DevOps Flowmate",
+      "properties": {
+        "adoPbi.organization": {
+          "type": "string",
+          "default": "",
+          "description": "Azure DevOps organization name or URL, e.g. https://dev.azure.com/<org> (auto-detected from token if empty). The token is set via 'ADO: Set Personal Access Token' and stored securely, not in settings."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.90.0",
+    "typescript": "^5.4.0"
+  }
+}
